@@ -1,6 +1,6 @@
 flask==3.1.3
 numpy==1.26.4
-opencv-python-headless==4.9.0.80
+opencv-python-headless==4.14.0.94
 waitress==3.0.2
 onnxruntime==1.32.0
 # 手写 A-D CNN（app/cnn_letter.py）的推理后端 = ONNX Runtime（体积小、冷启快、不需要 libtorch）。
