@@ -87,7 +87,7 @@ jobs:
       - name: Attach zips to GitHub Release
         # 只在标签触发时发 Release；workflow_dispatch 只留 Artifact
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: packaging/windows/dist/release/*.zip
           fail_on_unmatched_files: true
