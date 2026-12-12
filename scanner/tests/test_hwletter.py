@@ -141,12 +141,12 @@ def test_e2e_handwrite():
         y0 = max(0, int(round((wb['y'] - wb['h'] / 2 - 1.5) * px)))
         y1 = min(work.shape[0], int(round((wb['y'] + wb['h'] / 2 + 1.5) * px)))
         work[y0:y1, x0:x1] = 255
-        cx, cy = int(wb['x'] * px), int(wb['y'] * px)
-        fs = wb['h'] * px * 0.8
-        cv2.putText(work, letter, (cx - int(fs * 0.35), cy + int(fs * 0.5)),
-                    cv2.FONT_HERSHEY_SIMPLEX, fs / 32.0, (0, 0, 0),
-                    max(3, int(px * 0.13)), cv2.LINE_AA)
-    work = cv2.dilate(work, np.ones((3, 3), np.uint8), iterations=1)
+        cx, cy = int(round(wb['x'] * px)), int(round(wb['y'] * px))
+        scale = wb['h'] * px * 0.72 / 32.0
+        thick = max(8, int(round(px * 0.55)))
+        (tw, th), _ = cv2.getTextSize(letter, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)
+        cv2.putText(work, letter, (cx - tw // 2, cy + th // 2),
+                    cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), thick, cv2.LINE_AA)
     out = omr.recognize(work, tpl, overlay=False)
     wres = {r['no']: r for r in out['questions'] if r.get('x') is not None and r.get('blobs') is not None}
     got = ''.join(str(wres[i]['answer']) if i in wres and wres[i]['answer'] else '?'
