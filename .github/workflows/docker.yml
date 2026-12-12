@@ -52,7 +52,7 @@ jobs:
 
       - name: Extract metadata (tags / labels)
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ steps.img.outputs.name }}
           tags: |
@@ -121,7 +121,7 @@ jobs:
 
       - name: Extract metadata (tags / labels)
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ steps.img.outputs.name }}
           tags: |
