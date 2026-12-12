@@ -47,6 +47,13 @@ function applyPaper(){
 function renderPreviewAndGuides(){
   const sheet = document.getElementById('sheet');
   renderPreview(sheet);
+  const selected = store.getBlock(store.selectedId);
+  const mod = selected && registry.get(selected.type);
+  if (mod?.updatePreviewInfo){
+    const fragments = [...sheet.querySelectorAll('[data-preview-block]')]
+      .filter(fragment => fragment.dataset.previewBlock === selected.id);
+    mod.updatePreviewInfo(document.getElementById('props'), fragments);
+  }
 }
 
 /* ---------- 轻提示 ---------- */

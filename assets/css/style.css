@@ -139,6 +139,17 @@ button:disabled:hover{background:#f3f5f8;}
 .blk{margin-bottom:6mm;break-inside:avoid;-webkit-column-break-inside:avoid;border:1.5px solid var(--line);border-radius:4px;padding:6px 10px 10px;font-size:14px;}
 .blk-title{font-size:1.07em;font-weight:800;margin:2px 0 6px 0;padding-left:8px;border-left:5px solid var(--accent);}
 
+/* 作文稿纸：物理格宽等于格高；角标绝对定位，行距和分页不受字数标注影响。 */
+.essay .blk-title,.essay-instructions{overflow-wrap:anywhere;}
+.essay-instructions{margin-bottom:2mm;}
+.essay-grid{display:grid;row-gap:var(--essay-gap);}
+.essay-row{display:flex;justify-content:var(--jc,flex-start);}
+.essay-cell{position:relative;box-sizing:border-box;flex:0 0 var(--essay-size);height:var(--essay-size);border:1px solid #000;border-left:0;}
+.essay-cell:first-child{border-left:1px solid #000;}
+.essay-grid-flush .essay-row + .essay-row .essay-cell{border-top:0;}
+.essay-count{position:absolute;right:.35mm;bottom:.3mm;color:#555;font:1.65mm/1 Arial,sans-serif;}
+.essay-warning{color:#a33229;}
+
 /* 考生信息（边框由外层 .blk 统一提供）；对齐用 --jc 驱动 flex 容器（修复：对齐无反应） */
 .info-box{border:none;border-radius:4px;padding:0;}
 .info-box .ib-title{font-size:1.14em;font-weight:800;letter-spacing:3px;text-align:center;margin-bottom:6px;}

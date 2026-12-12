@@ -38,12 +38,15 @@ export function renderPreview(el){
       });
     }
     meas.appendChild(wrap);
-    return wrap.firstElementChild; // 真实 .blk 元素
+    const blk = wrap.firstElementChild;
+    if (blk && mod?.updatePreviewInfo) blk.dataset.previewBlock = b.id;
+    return blk;
   });
 
   // 2) 分页：每面一张固定尺寸卡片；A3 面内按 2 栏排布
   const pages = [];
   let colHeights = new Array(cols).fill(0);
+  let firstColumn = 0;
   let cur = null;
 
   function newPage(){
@@ -60,22 +63,87 @@ export function renderPreview(el){
     }
     pages.push(cur);
     colHeights = new Array(cols).fill(0);
+    firstColumn = 0;
     return cur;
   }
   if (store.blocks.length) newPage();
 
+  const probe = document.createElement('div');
+  probe.style.cssText = `position:absolute;left:-99999px;top:0;width:${colW}mm;visibility:hidden;`;
+  meas.appendChild(probe);
+
+  // 作文稿纸逐行放入区块，当前栏放不下时整行移入下一栏。源行携带连续的字数标注。
+  function placeRows(block, grid){
+    const rows = [...grid.children];
+    let nextRow = 0;
+    let target = Math.max(firstColumn, colHeights.findLastIndex(height => height > 0));
+    while (nextRow < rows.length){
+      const fragment = block.cloneNode(false);
+      const title = block.firstElementChild.cloneNode(true);
+      fragment.appendChild(title);
+      if (nextRow === 0){
+        const instructions = block.querySelector('.essay-instructions');
+        if (instructions) fragment.appendChild(instructions.cloneNode(true));
+      } else {
+        title.textContent += '（续）';
+      }
+      const fragmentGrid = grid.cloneNode(false);
+      fragment.appendChild(fragmentGrid);
+      probe.appendChild(fragment);
+
+      const startRow = nextRow;
+      const available = contentHpx - colHeights[target] - marginPx;
+      let height = 0;
+      while (nextRow < rows.length){
+        const row = rows[nextRow];
+        fragmentGrid.appendChild(row);
+        const measured = fragment.getBoundingClientRect().height;
+        if (measured > available){
+          row.remove();
+          break;
+        }
+        height = measured;
+        nextRow++;
+      }
+      if (nextRow > startRow){
+        cur._cols[target].appendChild(fragment);
+        colHeights[target] += height + marginPx;
+        firstColumn = target;
+      } else {
+        fragment.remove();
+        if (colHeights[target] === 0){
+          const warning = document.createElement('div');
+          warning.className = 'essay-warning';
+          warning.textContent = '当前版心放不下一行作文格，请缩短题目说明或减小方格边长。';
+          fragment.replaceChildren(title, warning);
+          probe.appendChild(fragment);
+          colHeights[target] += fragment.getBoundingClientRect().height + marginPx;
+          cur._cols[target].appendChild(fragment);
+          firstColumn = target;
+          return;
+        }
+      }
+      if (nextRow < rows.length && ++target >= cols){
+        newPage();
+        target = 0;
+      }
+    }
+  }
+
   for (const blk of blockEls){
+    if (!blk) continue;
+    const grid = blk.querySelector(':scope > [data-page-rows]');
+    if (grid){
+      placeRows(blk, grid);
+      continue;
+    }
     // 在栏宽下测量该区块高度（px）
-    const probe = document.createElement('div');
-    probe.style.cssText = `position:absolute;left:-99999px;top:0;width:${colW}mm;visibility:hidden;`;
     probe.appendChild(blk);
-    meas.appendChild(probe);
     const bh = blk.getBoundingClientRect().height;
-    probe.remove();
 
     // 严格按「面 → 栏」顺序填充：先把第一面第一栏填满，再第二栏；第一面满了才用第二面。
     // （不再挑「最矮栏」做均衡 —— 均衡会让内容左右跳跃，读起来是乱序的）
-    let target = 0;
+    let target = firstColumn;
     while (target < cols && colHeights[target] > 0.5 &&
            colHeights[target] + bh + marginPx > contentHpx){
       target++;                                  // 本栏放不下 → 试下一栏
