@@ -90,6 +90,29 @@ async function checkImport(page){
     const pdf = await page.pdf({ preferCSSPageSize: true });
     assert.equal((await require('pdf-lib').PDFDocument.load(pdf)).getPageCount(), faces);
     console.log('PASS answer bounds, paper switch, numbering, grips, marks and PDF');
+    for (const width of [1280, 1024, 2400]){
+      await page.setViewportSize({ width, height: 850 });
+      for (const paper of ['A3', 'A4']) for (const orientation of ['portrait','landscape']){
+        await page.selectOption('#paper-size', paper);
+        await page.selectOption('#paper-orient', orientation);
+        const edges = await page.evaluate(() => {
+          const panel = document.querySelector('.center');
+          const paper = document.querySelector('#sheet .page');
+          const left = panel.getBoundingClientRect().left + panel.clientLeft;
+          panel.scrollLeft = 0;
+          const start = paper.getBoundingClientRect().left - left;
+          panel.scrollLeft = panel.scrollWidth;
+          const end = left + panel.clientWidth - paper.getBoundingClientRect().right;
+          panel.scrollLeft = 0;
+          return { start, end };
+        });
+        const scenario = `${width} ${paper} ${orientation} ${JSON.stringify(edges)}`;
+        assert.ok(edges.start >= -1 && edges.end >= -1, scenario);
+        if (width === 2400) assert.ok(Math.abs(edges.start - edges.end) < 1, scenario);
+        await checkBounds();
+      }
+    }
+    console.log('PASS preview edges and centering in 12 layouts');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error.message.slice(0, 240)); process.exitCode = 1; });

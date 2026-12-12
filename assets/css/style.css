@@ -103,6 +103,8 @@ button:disabled:hover{background:#f3f5f8;}
 
 /* 预览舞台 */
 .stage-wrap{min-height:100%;display:flex;justify-content:center;align-items:flex-start;}
+/* 窄窗口让预览容器随纸张扩宽，避免居中产生无法滚到的负偏移。 */
+@media screen{ .stage-wrap{min-width:max-content;} }
 .stage{position:relative;padding:14px 0;}
 /* .sheet 仅作多页容器，单页由 .page 承载（固定纸张，item 2） */
 .sheet{
