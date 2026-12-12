@@ -48,6 +48,48 @@ async function checkImport(page){
       window.alert = message => { alert(message); window.qaDialogCount++; };
     });
     await checkImport(page);
+    await page.selectOption('#paper-size', 'A4');
+    await page.selectOption('#paper-orient', 'portrait');
+    await page.getByRole('button', { name: /解答题/ }).click();
+    const field = page.locator('#ans-list [data-f="h"]').first();
+    const boxes = page.locator('#sheet .ans-box .ab');
+    const checkBounds = async () => {
+      const overflow = await boxes.evaluateAll(nodes => nodes.map(ab =>
+        ab.closest('.blk').getBoundingClientRect().bottom - ab.closest('.col').getBoundingClientRect().bottom));
+      assert.ok(overflow.length && overflow.every(px => px <= 1), `answer overflow: ${overflow}`);
+    };
+    await page.locator('#props [data-k="startNo"]').fill('13');
+    await field.fill('400');
+    await checkBounds();
+    const grip = boxes.first().locator('.rz-grip');
+    await grip.click();
+    assert.equal(await field.inputValue(), '400');
+    const initial = await boxes.first().evaluate(el => parseFloat(el.style.height));
+    await grip.hover();
+    const rect = await grip.boundingBox();
+    await page.mouse.down();
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2 - 38);
+    await page.mouse.up();
+    assert.equal(Number(await field.inputValue()), initial - 10);
+    await field.fill('400');
+    await checkBounds();
+    assert.match(await page.locator('#ans-list').innerText(), /实际/);
+    await field.fill('300');
+    await checkBounds();
+    await page.selectOption('#paper-size', 'A3');
+    assert.equal(await boxes.first().evaluate(el => el.style.height), '300mm');
+    await page.locator('#props [data-act="add"]').click();
+    await page.locator('#props [data-act="add"]').click();
+    await page.selectOption('#paper-size', 'A4');
+    await checkBounds();
+    assert.deepEqual(await boxes.evaluateAll(nodes => nodes.map(el => [el.dataset.region, el.dataset.qi])),
+      [['13','0'], ['14','1'], ['15','2']]);
+    assert.equal(await page.locator('#sheet .rz-grip').count(), 3);
+    const faces = await page.locator('#sheet .page').count();
+    assert.equal(await page.locator('#sheet .cmark').count(), faces * 4);
+    const pdf = await page.pdf({ preferCSSPageSize: true });
+    assert.equal((await require('pdf-lib').PDFDocument.load(pdf)).getPageCount(), faces);
+    console.log('PASS answer bounds, paper switch, numbering, grips, marks and PDF');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error.message.slice(0, 240)); process.exitCode = 1; });

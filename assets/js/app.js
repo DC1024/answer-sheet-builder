@@ -373,7 +373,7 @@ function bindResizers(){
 
     e.preventDefault();
     e.stopPropagation();
-    const startH = Math.max(ANSWER_H_MIN, Math.min(ANSWER_H_MAX, +b.config.questions[qi].h || 120));
+    const startH = parseFloat(ab.style.height);
     rzState = { grip, ab, id: b.id, qi, startY: e.clientY, startH, h: startH };
     document.body.classList.add('rz-drag');
     grip.classList.add('on');
@@ -399,12 +399,15 @@ function bindResizers(){
     rzState = null;
     document.body.classList.remove('rz-drag');
     s.grip.classList.remove('on');
+    if (s.h === s.startH) return;
     if (b && b.config.questions[s.qi]){
       b.config.questions[s.qi].h = Math.round(s.h);   // 整数 mm，与属性面板一致
       store.selectedId = s.id;
       store.commit('resize:' + s.id + ':' + s.qi);    // 一次拖动 = 一个撤销点
       fullRender();
-      toast(`第 ${s.qi + 1} 题作答区高度 ${Math.round(s.h)}mm`);
+      const box = [...sheet.querySelectorAll('.ans-box .ab')].find(el =>
+        el.dataset.blk === s.id && Number(el.dataset.qi) === s.qi);
+      if (box) toast(`第 ${box.dataset.region} 题实际作答高度 ${box.style.height}`);
     }
   };
   window.addEventListener('pointerup', end);

@@ -157,6 +157,20 @@ export default {
     container.querySelector('[data-k="lineGap"]').addEventListener('input', e => { config.lineGap = parseInt(e.target.value) || 8; onChange(); });
   },
 
+  updatePreviewInfo(container, fragments){
+    container.querySelectorAll('[data-fit-note]').forEach(note => note.remove());
+    for (const fragment of fragments){
+      fragment.querySelectorAll('[data-fitted-height]').forEach(ab => {
+        const field = container.querySelector(`[data-f="h"][data-i="${ab.dataset.qi}"]`);
+        if (!field) return;
+        const note = document.createElement('p');
+        note.dataset.fitNote = '';
+        note.textContent = `当前纸张实际作答高度为 ${ab.dataset.fittedHeight} mm，已保留原设置。`;
+        field.closest('.qrow').after(note);
+      });
+    }
+  },
+
   render(config){
     const start = Math.max(1, +config.startNo || 1);
     const lined = !!config.lined;
@@ -176,6 +190,6 @@ export default {
       return `<div class="ans-box">
         <div class="ah">${start + i}.</div><div class="${abCls}" data-region="${start + i}"${gradeAttrs(q)} style="${abStyle}">${imgHtml}</div></div>`;
     }).join('');
-    return `<div class="blk" style="${commonStyle(config)}"><div class="blk-title">${esc(config.title)}</div>${qs}</div>`;
+    return `<div class="blk" style="${commonStyle(config)}"><div class="blk-title">${esc(config.title)}</div><div data-page-rows="answers">${qs}</div></div>`;
   }
 };

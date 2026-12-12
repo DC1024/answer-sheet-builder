@@ -97,7 +97,19 @@ export function renderPreview(el){
       while (nextRow < rows.length){
         const row = rows[nextRow];
         fragmentGrid.appendChild(row);
-        const measured = fragment.getBoundingClientRect().height;
+        let measured = fragment.getBoundingClientRect().height;
+        // 先整题换栏。空栏仍放不下时，仅缩短当前预览的作答区，保留模板原值。
+        if (measured > available && grid.dataset.pageRows === 'answers' &&
+            nextRow === startRow && colHeights[target] === 0){
+          const ab = row.querySelector('.ab');
+          const overhead = measured - ab.getBoundingClientRect().height;
+          const heightMM = Math.floor((available - overhead) * 25.4 / 96);
+          if (heightMM >= 40){
+            ab.style.height = heightMM + 'mm';
+            ab.dataset.fittedHeight = heightMM;
+            measured = fragment.getBoundingClientRect().height;
+          }
+        }
         if (measured > available){
           row.remove();
           break;
@@ -114,8 +126,13 @@ export function renderPreview(el){
         if (colHeights[target] === 0){
           const warning = document.createElement('div');
           warning.className = 'essay-warning';
-          warning.textContent = '当前版心放不下一行作文格，请缩短题目说明或减小方格边长。';
-          fragment.replaceChildren(title, warning);
+          if (grid.dataset.pageRows === 'answers'){
+            warning.textContent = '版心无法容纳最小作答区，请缩短解答题标题或减小字号。';
+            fragment.replaceChildren(warning);
+          } else {
+            warning.textContent = '当前版心放不下一行作文格，请缩短题目说明或减小方格边长。';
+            fragment.replaceChildren(title, warning);
+          }
           probe.appendChild(fragment);
           colHeights[target] += fragment.getBoundingClientRect().height + marginPx;
           cur._cols[target].appendChild(fragment);
