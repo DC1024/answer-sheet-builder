@@ -8,14 +8,24 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  ci:
+    name: CI 门禁
+    uses: ./.github/workflows/ci.yml
+
   build-and-push:
     name: Build & push to GHCR
+    needs: [ci]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
@@ -79,7 +89,9 @@ jobs:
 
   scanner:
     name: Build & push scanner to GHCR
+    needs: [ci]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
@@ -88,9 +100,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # ghcr.io 要求镜像名全小写（owner 是 DC1024，含大写）
       - name: Compute lowercase image name
         id: img
-        run: echo "name=${REGISTRY}/${IMAGE_NAME}-scanner" >> "$GITHUB_OUTPUT"
+        run: echo "name=${REGISTRY}/${IMAGE_NAME,,}-scanner" >> "$GITHUB_OUTPUT"
         env:
           REGISTRY: ghcr.io
           IMAGE_NAME: ${{ github.repository }}
@@ -102,7 +115,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
-          registry: ghcr.io
+          registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
@@ -127,6 +140,8 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            PIP_INDEX=https://pypi.org/simple
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
