@@ -111,7 +111,7 @@ def test_deform():
 
 def test_e2e_handwrite():
     """C. 整卷 e2e：工整手写字母写入作答框 → omr.recognize。
-    用 real30 的模板 + 图，在每题右侧空白画一个作答框，写入已知答案（putText 工整字），
+    用 real30 的模板 + 图，在每题下方空白画互不重叠的作答框，写入已知答案（putText 工整字），
     断言 decode_write 读回正确。验证的是"合上整条链路"，不是字母分类本身。"""
     tpl = omr.load_template(open(os.path.join(FIX, 'template.json'), encoding='utf-8').read())
     expected = json.load(open(os.path.join(FIX, 'expected.json'), encoding='utf-8'))['sheets']
@@ -120,14 +120,15 @@ def test_e2e_handwrite():
     page = tpl['pages'][0]
     page['questions'] = [dict(q) for q in page['questions']]
     ans = expected['01']['answers']
-    # 建一份"纯手写卷"模板：每题去掉 options、只留 write 作答框（在选项组右侧空白）
+    # 建一份"纯手写卷"模板：每题去掉 options、只留 write 作答框（避开选项区与相邻题号）
     for q in page['questions']:
         q['options'] = []                          # 关键：必须清空 options 才走 decode_write
         qx = q['x']
-        q['write'] = {'x': round(qx + 36, 2), 'y': q['y'], 'w': 8.0, 'h': 9.0}
+        wy = 70.0 if q['no'] <= 5 else 90.0
+        q['write'] = {'x': round(qx + 15, 2), 'y': wy, 'w': 8.0, 'h': 9.0}
         q['_wans'] = ans[str(q['no'])]
 
-    # 拿第01份原图，在作答框写入工整手写字母后识别
+    # 拿第01份原图，先把作答框区域涂白，再写入工整手写字母后识别
     bgr = imread_cn(os.path.join(FIX, '第01份_张一鸣_01.png'))
     quad, _ = omr.detect_marks(bgr, tpl)
     warp, px = omr.warp_page(bgr, quad, tpl, px_per_mm=15.11)
@@ -135,12 +136,17 @@ def test_e2e_handwrite():
     for q in page['questions']:
         wb = q['write']
         letter = q['_wans']
-        cx, cy = int(wb['x'] * px), int(wb['y'] * px)
-        fs = wb['h'] * px * 0.8
-        cv2.putText(work, letter, (cx - int(fs * 0.35), cy + int(fs * 0.5)),
-                    cv2.FONT_HERSHEY_SIMPLEX, fs / 32.0, (0, 0, 0),
-                    max(3, int(px * 0.13)), cv2.LINE_AA)
-    work = cv2.dilate(work, np.ones((3, 3), np.uint8), iterations=1)
+        x0 = max(0, int(round((wb['x'] - wb['w'] / 2 - 1.5) * px)))
+        x1 = min(work.shape[1], int(round((wb['x'] + wb['w'] / 2 + 1.5) * px)))
+        y0 = max(0, int(round((wb['y'] - wb['h'] / 2 - 1.5) * px)))
+        y1 = min(work.shape[0], int(round((wb['y'] + wb['h'] / 2 + 1.5) * px)))
+        work[y0:y1, x0:x1] = 255
+        cx, cy = int(round(wb['x'] * px)), int(round(wb['y'] * px))
+        scale = wb['h'] * px * 0.72 / 32.0
+        thick = max(8, int(round(px * 0.55)))
+        (tw, th), _ = cv2.getTextSize(letter, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)
+        cv2.putText(work, letter, (cx - tw // 2, cy + th // 2),
+                    cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), thick, cv2.LINE_AA)
     out = omr.recognize(work, tpl, overlay=False)
     wres = {r['no']: r for r in out['questions'] if r.get('x') is not None and r.get('blobs') is not None}
     got = ''.join(str(wres[i]['answer']) if i in wres and wres[i]['answer'] else '?'

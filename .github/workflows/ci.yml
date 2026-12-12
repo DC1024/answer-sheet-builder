@@ -1,0 +1,134 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scanner-tests:
+    name: Scanner Lint & Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scanner/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r scanner/requirements.txt ruff
+
+      - name: Ruff & compileall check
+        run: |
+          ruff check --select=E9,F63,F7,F82 scanner/app scanner/tests
+          python -m compileall -q scanner/app scanner/tests
+
+      - name: Run scanner unit tests
+        working-directory: scanner
+        run: |
+          fail=0
+          for t in test_scoring test_qnos test_store test_subjective test_service test_batch test_fixes test_omr test_hwletter test_update test_selfupdate test_bootstrap_launcher; do
+            echo "::group::$t"
+            python "tests/$t.py" || { echo "::error title=$t::scanner/tests/$t.py failed"; fail=1; }
+            echo "::endgroup::"
+          done
+          exit $fail
+
+  frontend-pdf-check:
+    name: Frontend JS & PDF Pagination Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Check inline HTML script syntax
+        run: |
+          for f in index.html app.html scanner/app/static/index.html scanner/app/static/login.html; do
+            if [ -f "$f" ] && grep -q '<script>' "$f"; then
+              echo "::group::$f"
+              node scanner/_check_html_js.cjs "$f"
+              echo "::endgroup::"
+            fi
+          done
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Run PDF pagination regression check
+        run: |
+          python3 -m http.server 8099 --bind 127.0.0.1 >/tmp/http.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8099/app.html >/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          node _check_pdf_pages.cjs
+
+  docker-smoke:
+    name: Docker Build & Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build and smoke test web image
+        run: |
+          docker build -t answer-sheet-builder:ci .
+          docker run -d --name asb-web-ci -p 18080:80 answer-sheet-builder:ci
+          trap 'docker rm -f asb-web-ci 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:18080/ | grep -qi "<html"; then
+              echo "Web container smoke passed"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          docker logs asb-web-ci || true
+          exit 1
+
+      - name: Build and smoke test scanner image
+        run: |
+          docker build --build-arg PIP_INDEX=https://pypi.org/simple -t answer-sheet-scanner:ci ./scanner
+          docker run -d --name asb-scanner-ci -p 18081:8081 answer-sheet-scanner:ci
+          trap 'docker rm -f asb-scanner-ci 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/ || true)
+            if [ "$code" = "200" ] || [ "$code" = "302" ]; then
+              echo "Scanner container smoke passed (HTTP $code)"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          docker logs asb-scanner-ci || true
+          exit 1

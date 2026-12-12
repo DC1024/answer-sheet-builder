@@ -1,8 +1,16 @@
 // 验证：答题卡只有正面有内容时，导出 PDF 只有 1 页（背面空白不导出）
 // 用法：node _check_pdf_pages.cjs   （需先起 http 服务指向仓库根，端口 8099）
-const { chromium } = require('playwright-core');
+const fs = require('fs');
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  ({ chromium } = require('playwright-core'));
+}
 const path = require('path');
-const EXE = process.env.USERPROFILE + '\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe';
+const EXE = process.env.CHROME_EXE || (process.platform === 'win32' && process.env.USERPROFILE
+  ? path.join(process.env.USERPROFILE, 'AppData', 'Local', 'ms-playwright', 'chromium-1234', 'chrome-win64', 'chrome.exe')
+  : '');
 const BASE = process.env.BASE || 'http://127.0.0.1:8099';
 let fails = 0;
 const ok = (c, m, extra) => { console.log((c ? '  ✅ ' : '  ❌ ') + m + (extra ? '  [' + extra + ']' : '')); if (!c) fails++; };
@@ -19,10 +27,13 @@ const SEED2 = [   // 足量内容：必然溢出到第二面
 const pdfPageCount = buf => (buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });
+  const launchOpts = { args: ['--no-sandbox'] };
+  if (EXE && fs.existsSync(EXE)) launchOpts.executablePath = EXE;
+  const browser = await chromium.launch(launchOpts);
   const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
+  fs.mkdirSync(path.join(__dirname, '_ui_out'), { recursive: true });
 
   for (const [name, seed, wantPages] of [['少量内容(1面)', SEED1, 1], ['大量内容(2面)', SEED2, 2]]){
     await page.goto(BASE + '/app.html', { waitUntil: 'load' });
