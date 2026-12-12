@@ -1,5 +1,5 @@
 // 主程序：装配面板、结构列表、属性面板、预览、打印
-import { store } from './core/store.js';
+import { store, templateError } from './core/store.js';
 import { registry } from './core/registry.js';
 import { renderPreview } from './core/preview.js';
 import { uid, deepClone, compressImage, mmPx } from './core/util.js';
@@ -501,7 +501,13 @@ function bindToolbar(){
   document.getElementById('file-import').addEventListener('change', e => {
     const f = e.target.files[0]; if (!f) return;
     const r = new FileReader();
-    r.onload = () => { try { store.import(JSON.parse(r.result)); applyPaper(); fullRender(); } catch(err){ alert('JSON 解析失败，请检查文件格式。'); } };
+    r.onerror = () => alert('文件读取失败，请重新选择文件。当前答题卡已保留。');
+    r.onload = () => {
+      let data;
+      try { data = JSON.parse(r.result); }
+      catch { return alert('JSON 解析失败，请检查文件格式。当前答题卡已保留。'); }
+      if (!store.import(data)) alert(`导入失败，${templateError(data)}当前答题卡已保留。`);
+    };
     r.readAsText(f); e.target.value = '';
   });
   document.getElementById('btn-omr').addEventListener('click', () => {

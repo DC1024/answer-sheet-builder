@@ -1,5 +1,22 @@
 // 应用状态：答题卡结构（blocks 数组）+ 纸张设置 + 选中态
 import { uid, deepClone } from './util.js';
+import { registry } from './registry.js';
+
+// 文件导入和浏览器载入共用同一检查，必须在修改文档和清空历史之前完成。
+export function templateError(data){
+  const record = value => value && typeof value === 'object' && !Array.isArray(value);
+  if (!Array.isArray(data?.blocks)) return '缺少有效的答题卡结构。';
+  if (data.paper !== undefined && !record(data.paper)) return '纸张设置格式错误。';
+  const ids = new Set();
+  for (const [index, block] of data.blocks.entries()){
+    const where = `第 ${index + 1} 个模块`;
+    if (!record(block) || !registry.get(block.type)) return `${where}的题型不受支持。`;
+    if (!record(block.config)) return `${where}的配置格式错误。`;
+    if (typeof block.id !== 'string' || !block.id.trim() || ids.has(block.id)) return `${where}的标识缺失或重复。`;
+    ids.add(block.id);
+  }
+  return '';
+}
 
 const STORAGE_KEY = 'answer-sheet-builder.v1';
 const HISTORY_LIMIT = 100;      // 最多保留的撤销步数
@@ -150,7 +167,7 @@ export const store = {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return false;
       const data = JSON.parse(raw);
-      if (data && Array.isArray(data.blocks)){
+      if (!templateError(data)){
         this.paper = Object.assign({}, this.paper, data.paper || {});
         this.blocks = data.blocks;
         this.selectedId = null;
@@ -161,7 +178,7 @@ export const store = {
     return false;
   },
   import(data){
-    if (data && Array.isArray(data.blocks)){
+    if (!templateError(data)){
       this.paper = Object.assign({}, this.paper, data.paper || {});
       this.blocks = data.blocks;
       this.selectedId = null;
