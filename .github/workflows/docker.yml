@@ -32,7 +32,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # ghcr.io 要求镜像名全小写（owner 是 DC1024，含大写）
       - name: Compute lowercase image name
@@ -98,7 +98,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # ghcr.io 要求镜像名全小写（owner 是 DC1024，含大写）
       - name: Compute lowercase image name

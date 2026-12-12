@@ -85,8 +85,8 @@ def extract_glyph(thr_box, min_area_ratio=0.02, frame_th=0.82):
             return True
         if thin_y and (touch_t or touch_b):
             return True
-        # 拐角：同时贴住两条边（横竖边在角上断开了）
-        if (touch_l or touch_r) and (touch_t or touch_b):
+        # 拐角：同时贴住两条边（横竖边在角上断开了），且自身只是小角块而非满框大字
+        if (touch_l or touch_r) and (touch_t or touch_b) and bw < 0.45 * w and bh < 0.45 * h:
             return True
         return False
 
